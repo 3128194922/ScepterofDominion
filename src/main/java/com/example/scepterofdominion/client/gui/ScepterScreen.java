@@ -33,6 +33,8 @@ public class ScepterScreen extends AbstractContainerScreen<ScepterMenu> {
     private SimpleButton followTaskButton;
     private SimpleButton formationToggleButton;
     private SimpleButton mountButton;
+    private SimpleButton headerLeftArrow;
+    private SimpleButton headerRightArrow;
     private int selectedPetIndex = -1;
 
     public ScepterScreen(ScepterMenu menu, Inventory inventory, Component title) {
@@ -53,7 +55,7 @@ public class ScepterScreen extends AbstractContainerScreen<ScepterMenu> {
             ItemStack stack = player == null ? ItemStack.EMPTY : player.getMainHandItem();
             maxMembers = (stack.getItem() instanceof AbstractScepterItem item)
                     ? ScepterSquadData.getCachedMaxMembers(player, item.getSquadRootKey())
-                    : ScepterSquadData.getServerMaxMembers();
+                    : ScepterSquadData.getDefaultMaxMembers();
         }
         ScreenLayout layout = ScreenLayout.create(this.width, this.height, maxMembers);
 
@@ -82,10 +84,10 @@ public class ScepterScreen extends AbstractContainerScreen<ScepterMenu> {
             handleMountToggle();
         }));
 
-        this.addRenderableWidget(new SimpleButton(layout.headerLeftArrowX, layout.headerButtonY, 20, 20, Component.literal("<"), press -> {
+        headerLeftArrow = this.addRenderableWidget(new SimpleButton(layout.headerLeftArrowX, layout.headerButtonY, 20, 20, Component.literal("<"), press -> {
             PacketHandler.sendToServer(new PacketGuiAction(PacketGuiAction.ACTION_PREV_SQUAD, 0, ""));
         }));
-        this.addRenderableWidget(new SimpleButton(layout.headerRightArrowX, layout.headerButtonY, 20, 20, Component.literal(">"), press -> {
+        headerRightArrow = this.addRenderableWidget(new SimpleButton(layout.headerRightArrowX, layout.headerButtonY, 20, 20, Component.literal(">"), press -> {
             PacketHandler.sendToServer(new PacketGuiAction(PacketGuiAction.ACTION_NEXT_SQUAD, 0, ""));
         }));
 
@@ -199,6 +201,10 @@ public class ScepterScreen extends AbstractContainerScreen<ScepterMenu> {
         }
         mountButton.visible = true;
 
+        int maxSquads = ScepterSquadData.getCachedMaxSquads(player, item.getSquadRootKey());
+        headerLeftArrow.active = maxSquads > 1;
+        headerRightArrow.active = maxSquads > 1;
+
         for (int i = 0; i < petButtons.size(); i++) {
             SimpleButton petButton = petButtons.get(i);
             SimpleButton removeButton = removeButtons.get(i);
@@ -246,8 +252,8 @@ public class ScepterScreen extends AbstractContainerScreen<ScepterMenu> {
         drawPanel(guiGraphics, layout.bottomLeftX, layout.bottomPanelY, layout.bottomLeftWidth, layout.bottomPanelHeight);
         drawPanel(guiGraphics, layout.bottomRightX, layout.bottomPanelY, layout.bottomRightWidth, layout.bottomPanelHeight);
 
-        int squadIndex = ScepterSquadData.getSelectedSquadIndex(player, rootKey) + 1;
         int squadCount = ScepterSquadData.getCachedMaxSquads(player, rootKey);
+        int squadIndex = squadCount <= 0 ? 0 : ScepterSquadData.getSelectedSquadIndex(player, rootKey) + 1;
         guiGraphics.drawCenteredString(this.font, Component.translatable("gui.scepterofdominion.squad_title", squadIndex, squadCount), layout.headerCenterX, layout.headerY + 8, titleColor);
         guiGraphics.drawCenteredString(this.font, Component.translatable("gui.scepterofdominion.pet_profile"), layout.leftPanelX + layout.leftPanelWidth / 2, layout.mainPanelY + 7, titleColor);
         guiGraphics.drawCenteredString(this.font, Component.translatable("gui.scepterofdominion.pet_stats"), layout.rightPanelX + layout.rightPanelWidth / 2, layout.mainPanelY + 7, titleColor);
@@ -512,7 +518,8 @@ public class ScepterScreen extends AbstractContainerScreen<ScepterMenu> {
 
         private ScreenLayout(int screenWidth, int screenHeight, int maxMembers) {
             this.canvasWidth = 404;
-            this.canvasHeight = 286;
+            int memberRows = Math.max(1, (maxMembers + 1) / 2);
+            this.canvasHeight = 286 + Math.max(0, (memberRows - 3) * 22);
             this.canvasX = (screenWidth - this.canvasWidth) / 2;
             this.canvasY = Math.max(8, (screenHeight - this.canvasHeight) / 2);
 

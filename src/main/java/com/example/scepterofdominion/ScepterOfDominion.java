@@ -58,10 +58,12 @@ public class ScepterOfDominion {
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, Config.COMMON_SPEC);
 
         modEventBus.addListener(this::commonSetup);
+        modEventBus.addListener(ModAttributes::addPlayerAttributes);
         ITEMS.register(modEventBus);
         MENU_TYPES.register(modEventBus);
         CREATIVE_MODE_TABS.register(modEventBus);
         SOUND_EVENTS.register(modEventBus);
+        ModAttributes.ATTRIBUTES.register(modEventBus);
 
         MinecraftForge.EVENT_BUS.register(this);
     }

@@ -1,10 +1,12 @@
 package com.example.scepterofdominion.util;
 
-import com.example.scepterofdominion.Config;
+import com.example.scepterofdominion.ModAttributes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
@@ -32,6 +34,9 @@ public final class ScepterSquadData {
     public static final String MOUNT_KEY = "Mount";
     public static final String MAX_SQUADS_CACHE_KEY = "MaxSquadsCache";
     public static final String MAX_MEMBERS_CACHE_KEY = "MaxMembersCache";
+    public static final int DEFAULT_MAX_SQUADS = (int) ModAttributes.DEFAULT_MAX_SQUADS;
+    public static final int DEFAULT_MAX_MEMBERS = (int) ModAttributes.DEFAULT_MAX_SQUAD_MEMBERS;
+    public static final int ABSOLUTE_MAX_LIMIT = (int) ModAttributes.MAX_LIMIT;
     public static final int TASK_GUARD = 0;
     public static final int TASK_HOLD = 1;
     public static final int TASK_FOLLOW_PROTECT = 2;
@@ -39,21 +44,52 @@ public final class ScepterSquadData {
     private ScepterSquadData() {
     }
 
-    public static int getServerMaxSquads() {
-        return Math.max(1, Config.COMMON.maxSquads.get());
+    public static int getDefaultMaxSquads() {
+        return DEFAULT_MAX_SQUADS;
     }
 
-    public static int getServerMaxMembers() {
-        return Math.max(1, Config.COMMON.maxSquadMembers.get());
+    public static int getDefaultMaxMembers() {
+        return DEFAULT_MAX_MEMBERS;
+    }
+
+    /**
+     * 从玩家属性动态读取最大小队数量（0-10）。
+     */
+    public static int getMaxSquads(@Nullable Player player) {
+        return readPlayerLimit(player, ModAttributes.MAX_SQUADS.get(), DEFAULT_MAX_SQUADS);
+    }
+
+    /**
+     * 从玩家属性动态读取单个小队最大成员数量（0-10）。
+     */
+    public static int getMaxMembers(@Nullable Player player) {
+        return readPlayerLimit(player, ModAttributes.MAX_SQUAD_MEMBERS.get(), DEFAULT_MAX_MEMBERS);
+    }
+
+    private static int readPlayerLimit(@Nullable Player player, @Nullable Attribute attribute, int fallback) {
+        if (player == null || attribute == null) {
+            return fallback;
+        }
+        AttributeInstance instance = player.getAttribute(attribute);
+        if (instance == null) {
+            return fallback;
+        }
+        return limitFromValue(instance.getValue());
+    }
+
+    private static int limitFromValue(double value) {
+        return clamp((int) Math.floor(value + 1.0E-6D), 0, ABSOLUTE_MAX_LIMIT);
     }
 
     /**
      * 从 root 中读取缓存的最大小队数。
-     * 客户端使用服务器同步过来的缓存值（COMMON 配置不会自动同步到客户端），
-     * 服务器端由 {@link #getRoot} 刷新为当前配置值。
+     * 服务器端由 {@link #getRoot} 按玩家属性刷新；客户端优先读同步过来的属性，
+     * 缓存仅作为属性缺失时的兜底。
      */
     private static int resolveMaxSquads(CompoundTag root) {
-        return Math.max(1, root.getInt(MAX_SQUADS_CACHE_KEY));
+        return root.contains(MAX_SQUADS_CACHE_KEY, Tag.TAG_INT)
+                ? clamp(root.getInt(MAX_SQUADS_CACHE_KEY), 0, ABSOLUTE_MAX_LIMIT)
+                : DEFAULT_MAX_SQUADS;
     }
 
     public static int getCachedMaxSquads(@Nullable Player player) {
@@ -62,10 +98,16 @@ public final class ScepterSquadData {
 
     public static int getCachedMaxSquads(@Nullable Player player, String rootKey) {
         if (player == null) {
-            return getServerMaxSquads();
+            return getDefaultMaxSquads();
+        }
+        AttributeInstance instance = player.getAttribute(ModAttributes.MAX_SQUADS.get());
+        if (instance != null) {
+            return limitFromValue(instance.getValue());
         }
         CompoundTag root = getRoot(player, rootKey);
-        return root.contains(MAX_SQUADS_CACHE_KEY, Tag.TAG_INT) ? Math.max(1, root.getInt(MAX_SQUADS_CACHE_KEY)) : getServerMaxSquads();
+        return root.contains(MAX_SQUADS_CACHE_KEY, Tag.TAG_INT)
+                ? clamp(root.getInt(MAX_SQUADS_CACHE_KEY), 0, ABSOLUTE_MAX_LIMIT)
+                : getDefaultMaxSquads();
     }
 
     public static int getCachedMaxMembers(@Nullable Player player) {
@@ -74,10 +116,16 @@ public final class ScepterSquadData {
 
     public static int getCachedMaxMembers(@Nullable Player player, String rootKey) {
         if (player == null) {
-            return getServerMaxMembers();
+            return getDefaultMaxMembers();
+        }
+        AttributeInstance instance = player.getAttribute(ModAttributes.MAX_SQUAD_MEMBERS.get());
+        if (instance != null) {
+            return limitFromValue(instance.getValue());
         }
         CompoundTag root = getRoot(player, rootKey);
-        return root.contains(MAX_MEMBERS_CACHE_KEY, Tag.TAG_INT) ? Math.max(1, root.getInt(MAX_MEMBERS_CACHE_KEY)) : getServerMaxMembers();
+        return root.contains(MAX_MEMBERS_CACHE_KEY, Tag.TAG_INT)
+                ? clamp(root.getInt(MAX_MEMBERS_CACHE_KEY), 0, ABSOLUTE_MAX_LIMIT)
+                : getDefaultMaxMembers();
     }
 
     public static CompoundTag getRoot(Player player) {
@@ -103,9 +151,9 @@ public final class ScepterSquadData {
             }
 
             root = savedData.getPlayerRoot(player.getUUID(), rootKey);
-            // Refresh cache from config so server always uses authoritative values
-            root.putInt(MAX_SQUADS_CACHE_KEY, getServerMaxSquads());
-            root.putInt(MAX_MEMBERS_CACHE_KEY, getServerMaxMembers());
+            // Refresh cache from the player's attributes so the server always uses authoritative values
+            root.putInt(MAX_SQUADS_CACHE_KEY, getMaxSquads(player));
+            root.putInt(MAX_MEMBERS_CACHE_KEY, getMaxMembers(player));
             savedData.setDirty();
         } else {
             CompoundTag persistentData = player.getPersistentData();
@@ -126,7 +174,7 @@ public final class ScepterSquadData {
     public static int getSelectedSquadIndex(Player player, String rootKey) {
         CompoundTag root = getRoot(player, rootKey);
         int maxSquads = resolveMaxSquads(root);
-        int selected = clamp(root.getInt(SELECTED_SQUAD_KEY), 0, maxSquads - 1);
+        int selected = clamp(root.getInt(SELECTED_SQUAD_KEY), 0, Math.max(0, maxSquads - 1));
         root.putInt(SELECTED_SQUAD_KEY, selected);
         ensureSquadCount(root, selected + 1);
         return selected;
@@ -138,7 +186,7 @@ public final class ScepterSquadData {
 
     public static void setSelectedSquadIndex(Player player, int index, String rootKey) {
         CompoundTag root = getRoot(player, rootKey);
-        int selected = clamp(index, 0, resolveMaxSquads(root) - 1);
+        int selected = clamp(index, 0, Math.max(0, resolveMaxSquads(root) - 1));
         root.putInt(SELECTED_SQUAD_KEY, selected);
         ensureSquadCount(root, selected + 1);
     }
@@ -149,6 +197,9 @@ public final class ScepterSquadData {
 
     public static void cycleSelectedSquad(Player player, int delta, String rootKey) {
         int maxSquads = getCachedMaxSquads(player, rootKey);
+        if (maxSquads <= 0) {
+            return;
+        }
         int current = getSelectedSquadIndex(player, rootKey);
         int next = (current + delta) % maxSquads;
         if (next < 0) {
@@ -171,7 +222,7 @@ public final class ScepterSquadData {
 
     public static CompoundTag getSquad(Player player, int squadIndex, String rootKey) {
         CompoundTag root = getRoot(player, rootKey);
-        int selected = clamp(squadIndex, 0, resolveMaxSquads(root) - 1);
+        int selected = clamp(squadIndex, 0, Math.max(0, resolveMaxSquads(root) - 1));
         ensureSquadCount(root, selected + 1);
         return root.getList(SQUADS_KEY, Tag.TAG_COMPOUND).getCompound(selected);
     }
@@ -236,7 +287,7 @@ public final class ScepterSquadData {
     public static int findSquadIndexContaining(Player player, UUID entityId, String rootKey) {
         CompoundTag root = getRoot(player, rootKey);
         ListTag squads = root.getList(SQUADS_KEY, Tag.TAG_COMPOUND);
-        int maxSquads = Math.min(Math.max(1, squads.size()), resolveMaxSquads(root));
+        int maxSquads = Math.min(Math.max(1, squads.size()), Math.max(0, resolveMaxSquads(root)));
         for (int i = 0; i < maxSquads; i++) {
             ListTag team = squads.getCompound(i).getList(TEAM_KEY, Tag.TAG_COMPOUND);
             for (int j = 0; j < team.size(); j++) {
@@ -710,8 +761,8 @@ public final class ScepterSquadData {
     public static CompoundTag createSyncData(Player player, String rootKey) {
         CompoundTag data = new CompoundTag();
         data.putInt(SELECTED_SQUAD_KEY, getSelectedSquadIndex(player, rootKey));
-        data.putInt("MaxSquads", getServerMaxSquads());
-        data.putInt("MaxMembers", getServerMaxMembers());
+        data.putInt("MaxSquads", getMaxSquads(player));
+        data.putInt("MaxMembers", getMaxMembers(player));
         CompoundTag squad = getCurrentSquad(player, rootKey).copy();
         UUID mount = getMount(player, rootKey);
         if (mount != null) {
@@ -728,13 +779,13 @@ public final class ScepterSquadData {
     public static void applyClientSync(Player player, CompoundTag data, String rootKey) {
         CompoundTag root = getRoot(player, rootKey);
         if (data.contains("MaxSquads", Tag.TAG_INT)) {
-            root.putInt(MAX_SQUADS_CACHE_KEY, Math.max(1, data.getInt("MaxSquads")));
+            root.putInt(MAX_SQUADS_CACHE_KEY, clamp(data.getInt("MaxSquads"), 0, ABSOLUTE_MAX_LIMIT));
         }
         if (data.contains("MaxMembers", Tag.TAG_INT)) {
-            root.putInt(MAX_MEMBERS_CACHE_KEY, Math.max(1, data.getInt("MaxMembers")));
+            root.putInt(MAX_MEMBERS_CACHE_KEY, clamp(data.getInt("MaxMembers"), 0, ABSOLUTE_MAX_LIMIT));
         }
 
-        int selected = clamp(data.getInt(SELECTED_SQUAD_KEY), 0, Math.max(1, getCachedMaxSquads(player, rootKey)) - 1);
+        int selected = clamp(data.getInt(SELECTED_SQUAD_KEY), 0, Math.max(0, getCachedMaxSquads(player, rootKey) - 1));
         root.putInt(SELECTED_SQUAD_KEY, selected);
         ensureSquadCount(root, selected + 1);
 
@@ -797,8 +848,8 @@ public final class ScepterSquadData {
     private static CompoundTag createRootTag() {
         CompoundTag root = new CompoundTag();
         root.putInt(SELECTED_SQUAD_KEY, 0);
-        root.putInt(MAX_SQUADS_CACHE_KEY, getServerMaxSquads());
-        root.putInt(MAX_MEMBERS_CACHE_KEY, getServerMaxMembers());
+        root.putInt(MAX_SQUADS_CACHE_KEY, DEFAULT_MAX_SQUADS);
+        root.putInt(MAX_MEMBERS_CACHE_KEY, DEFAULT_MAX_MEMBERS);
         root.put(SQUADS_KEY, new ListTag());
         normalizeRoot(root);
         return root;
@@ -812,10 +863,10 @@ public final class ScepterSquadData {
             root.putInt(SELECTED_SQUAD_KEY, 0);
         }
         if (!root.contains(MAX_SQUADS_CACHE_KEY, Tag.TAG_INT)) {
-            root.putInt(MAX_SQUADS_CACHE_KEY, getServerMaxSquads());
+            root.putInt(MAX_SQUADS_CACHE_KEY, DEFAULT_MAX_SQUADS);
         }
         if (!root.contains(MAX_MEMBERS_CACHE_KEY, Tag.TAG_INT)) {
-            root.putInt(MAX_MEMBERS_CACHE_KEY, getServerMaxMembers());
+            root.putInt(MAX_MEMBERS_CACHE_KEY, DEFAULT_MAX_MEMBERS);
         }
 
         ensureSquadCount(root, clamp(root.getInt(SELECTED_SQUAD_KEY), 0, resolveMaxSquads(root) - 1) + 1);

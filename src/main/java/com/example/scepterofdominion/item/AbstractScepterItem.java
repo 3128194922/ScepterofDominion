@@ -205,8 +205,13 @@ public abstract class AbstractScepterItem extends Item {
         }
 
         List<UUID> team = getTeam(stack, player);
-        int maxMembers = Config.COMMON.maxSquadMembers.get();
-        if (team.size() >= maxMembers) {
+        int maxSquads = ScepterSquadData.getMaxSquads(player);
+        if (maxSquads <= 0) {
+            player.displayClientMessage(Component.translatable("message.scepterofdominion.no_squad_slots").withStyle(ChatFormatting.RED), true);
+            return;
+        }
+        int maxMembers = ScepterSquadData.getMaxMembers(player);
+        if (maxMembers <= 0 || team.size() >= maxMembers) {
             player.displayClientMessage(Component.translatable("message.scepterofdominion.team_full", maxMembers).withStyle(ChatFormatting.RED), true);
             return;
         }

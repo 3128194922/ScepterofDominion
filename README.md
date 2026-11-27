@@ -77,7 +77,8 @@ scepterofdominion:dominion_scepter
 
 队伍上限：
 
-- 最多 `6` 个成员
+- 由玩家属性 `scepterofdominion:max_squad_members` 决定，默认 `2`，范围 `0-10`
+- 可切换的小队数量由 `scepterofdominion:max_squads` 决定，默认 `2`，范围 `0-10`
 
 加入成功后：
 
@@ -163,7 +164,7 @@ scepterofdominion:dominion_scepter
 
 ### 队伍成员列表
 
-右侧列表会显示当前权杖记录的最多 6 名成员：
+右侧列表会按 `scepterofdominion:max_squad_members` 属性显示成员槽位（默认 2 个）：
 
 - 点击成员名：将其设为焦点
 - 点击 `X`：将其从队伍中移除
@@ -244,6 +245,29 @@ scepterofdominion:storage
 ## 配置项
 
 项目当前注册的是 Forge `COMMON` 配置，核心项如下。
+
+### 玩家属性
+
+小队容量已改为按玩家属性动态读取，不再由配置文件写死。
+
+| 属性 ID | 作用 | 默认值 | 范围 |
+|---------|------|--------|------|
+| `scepterofdominion:max_squads` | 玩家可切换的小队数量 | `2` | `0-10` |
+| `scepterofdominion:max_squad_members` | 单个小队的成员上限 | `2` | `0-10` |
+
+说明：
+
+- 两个属性都注册在 `minecraft:player` 上，并会同步到客户端
+- 读取时向下取整，例如 `2.9` 按 `2` 处理
+- 设为 `0` 时对应功能关闭：`max_squads = 0` 无法编队，`max_squad_members = 0` 无法加入成员
+- 可用原版命令临时调整，例如：
+
+```mcfunction
+attribute @s scepterofdominion:max_squads base set 4
+attribute @s scepterofdominion:max_squad_members base set 5
+```
+
+也可以由其它 mod、KubeJS 或数据包通过属性修饰符（modifier）动态增减。
 
 ### `formation.spacingMultiplier`
 
@@ -363,7 +387,7 @@ give @p scepterofdominion:dominion_scepter
 ## 注意事项
 
 - 一只生物同一时间只能被一把权杖控制
-- 队伍上限固定为 `6`
+- 小队数量与成员上限由玩家属性决定（默认各 `2`，范围 `0-10`）
 - `统御权杖` 面向有归属关系的实体，不是所有生物都能加
 - `支配权杖` 默认只控制非可驯服普通 `Mob`
 - 当前没有内置合成表

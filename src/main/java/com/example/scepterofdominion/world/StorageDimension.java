@@ -2,6 +2,7 @@ package com.example.scepterofdominion.world;
 
 import com.example.scepterofdominion.ScepterOfDominion;
 import com.example.scepterofdominion.item.AbstractScepterItem;
+import com.example.scepterofdominion.util.PetCooldown;
 import com.example.scepterofdominion.util.ScepterSquadData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
@@ -264,10 +265,34 @@ public class StorageDimension {
         List<Entity> teamEntities = storageLevel.getEntities((Entity) null, searchArea, e -> team.contains(e.getUUID()));
         allToRelease.addAll(teamEntities);
 
+        Set<UUID> cooldownPets = new HashSet<>();
+        long currentGameTime = player.server.overworld().getGameTime();
+        for (CompoundTag member : item.getTeamInfo(stack, player)) {
+            if (!member.hasUUID("UUID")) {
+                continue;
+            }
+            UUID petId = member.getUUID("UUID");
+            long cooldownEnd = ScepterSquadData.getPetCooldownEnd(
+                    player, petId, item.getSquadRootKey());
+            if (PetCooldown.isActive(currentGameTime, cooldownEnd)) {
+                cooldownPets.add(petId);
+                player.displayClientMessage(Component.translatable(
+                        "message.scepterofdominion.pet_on_cooldown",
+                        Component.literal(member.getString("Name")),
+                        PetCooldown.remainingSeconds(currentGameTime, cooldownEnd))
+                        .withStyle(ChatFormatting.YELLOW), true);
+            } else if (cooldownEnd > 0L) {
+                ScepterSquadData.clearPetCooldown(player, petId, item.getSquadRootKey());
+            }
+        }
+
         // Phase 2: Teleport all entities back to player
         int count = 0;
         for (Entity entity : allToRelease) {
             if (entity instanceof LivingEntity living) {
+                if (cooldownPets.contains(living.getUUID())) {
+                    continue;
+                }
                 try {
                     float health = living.getHealth();
                     float yaw = living.getYRot();
@@ -298,7 +323,7 @@ public class StorageDimension {
 
         if (count > 0) {
             player.displayClientMessage(Component.translatable("message.scepterofdominion.released", count).withStyle(ChatFormatting.GREEN), true);
-        } else {
+        } else if (PetCooldown.shouldShowNoPetsStored(count, cooldownPets.size())) {
             player.displayClientMessage(Component.translatable("message.scepterofdominion.no_pets_stored").withStyle(ChatFormatting.YELLOW), true);
         }
     }

@@ -64,5 +64,7 @@
   "message.scepterofdominion.mount_not_in_team": "Mount is not in team",
   "message.scepterofdominion.mount_not_found": "Mount not found",
   "message.scepterofdominion.mount_contained": "Mount contained: %s",
-  "message.scepterofdominion.target_is_team_member": "Target is a team member, cannot attack"
+  "message.scepterofdominion.target_is_team_member": "Target is a team member, cannot attack",
+  "message.scepterofdominion.pet_death_cooldown": "Pet %s withdrawn; available again in %s seconds",
+  "message.scepterofdominion.pet_on_cooldown": "Pet %s is cooling down; %s seconds remaining"
 }

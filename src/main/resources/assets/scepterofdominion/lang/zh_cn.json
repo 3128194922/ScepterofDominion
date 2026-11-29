@@ -87,5 +87,7 @@
   "message.scepterofdominion.mount_not_in_team": "坐骑不在团队中",
   "message.scepterofdominion.mount_not_found": "未找到坐骑",
   "message.scepterofdominion.mount_contained": "坐骑已收容: %s",
-  "message.scepterofdominion.target_is_team_member": "目标为团队成员，无法攻击"
+  "message.scepterofdominion.target_is_team_member": "目标为团队成员，无法攻击",
+  "message.scepterofdominion.pet_death_cooldown": "宠物 %s 重伤撤回，%s 秒后可再次释放",
+  "message.scepterofdominion.pet_on_cooldown": "宠物 %s 冷却中，剩余 %s 秒"
 }

@@ -32,6 +32,7 @@ public final class ScepterSquadData {
     public static final String ATTACK_TARGET_KEY = "AttackTarget";
     public static final String WAYPOINTS_KEY = "Waypoints";
     public static final String MOUNT_KEY = "Mount";
+    public static final String COOLDOWN_UNTIL_KEY = "CooldownUntilGameTime";
     public static final String MAX_SQUADS_CACHE_KEY = "MaxSquadsCache";
     public static final String MAX_MEMBERS_CACHE_KEY = "MaxMembersCache";
     public static final int DEFAULT_MAX_SQUADS = (int) ModAttributes.DEFAULT_MAX_SQUADS;
@@ -749,6 +750,47 @@ public final class ScepterSquadData {
             member.putDouble("Y", pos.y);
             member.putDouble("Z", pos.z);
         });
+    }
+
+    /** 读取宠物撤回冷却结束时间；不在队伍中时返回 0。 */
+    public static long getPetCooldownEnd(Player player, UUID entityId, String rootKey) {
+        int squadIndex = findSquadIndexContaining(player, entityId, rootKey);
+        if (squadIndex < 0) {
+            return 0L;
+        }
+        CompoundTag member = findMember(player, squadIndex, entityId, rootKey);
+        return member == null ? 0L : member.getLong(COOLDOWN_UNTIL_KEY);
+    }
+
+    /** 写入/清除宠物撤回冷却结束时间。 */
+    public static void setPetCooldownEnd(Player player, UUID entityId, String rootKey, long cooldownEndGameTime) {
+        int squadIndex = findSquadIndexContaining(player, entityId, rootKey);
+        if (squadIndex < 0) {
+            return;
+        }
+        updateMember(player, squadIndex, entityId, rootKey, member -> {
+            if (cooldownEndGameTime > 0L) {
+                member.putLong(COOLDOWN_UNTIL_KEY, cooldownEndGameTime);
+            } else {
+                member.remove(COOLDOWN_UNTIL_KEY);
+            }
+        });
+    }
+
+    public static void clearPetCooldown(Player player, UUID entityId, String rootKey) {
+        setPetCooldownEnd(player, entityId, rootKey, 0L);
+    }
+
+    @Nullable
+    private static CompoundTag findMember(Player player, int squadIndex, UUID entityId, String rootKey) {
+        ListTag members = getSquad(player, squadIndex, rootKey).getList(TEAM_KEY, Tag.TAG_COMPOUND);
+        for (int i = 0; i < members.size(); i++) {
+            CompoundTag member = members.getCompound(i);
+            if (member.hasUUID("UUID") && member.getUUID("UUID").equals(entityId)) {
+                return member;
+            }
+        }
+        return null;
     }
 
     @Nullable

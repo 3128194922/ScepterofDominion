@@ -25,6 +25,7 @@ public class Config {
         public final ForgeConfigSpec.ConfigValue<List<? extends String>> scepterBlacklist;
         public final ForgeConfigSpec.ConfigValue<List<? extends String>> dominionWhitelist;
         public final ForgeConfigSpec.IntValue maxWaypoints;
+        public final ForgeConfigSpec.IntValue petDeathCooldownMinutes;
 
         public CommonConfig(ForgeConfigSpec.Builder builder) {
             builder.push("formation");
@@ -37,6 +38,9 @@ public class Config {
             maxWaypoints = builder
                     .comment("Maximum number of waypoints for RTS path mode. Default: 6. Range: 1-20.")
                     .defineInRange("maxWaypoints", 6, 1, 20);
+            petDeathCooldownMinutes = builder
+                    .comment("Cooldown after a team pet is critically wounded and withdrawn, in minutes. Default: 10.")
+                    .defineInRange("petDeathCooldownMinutes", 10, 0, 1440);
 
             scepterBlacklist = builder
                     .comment("List of entities that CANNOT be controlled by the Scepter of Dominion (Tameable Scepter).",
